@@ -20,8 +20,7 @@ export default function ManageArticles() {
   async function openEdit(row) {
     setModal({ mode: 'edit', row, detail: null, ready: false })
     try {
-      // Endpoint detail backend hanya mengembalikan artikel yang sudah dipublikasikan.
-      const res = await axiosInstance.get(`/articles/${row.slug}`)
+      const res = await axiosInstance.get(`/articles/admin/${row.id}`)
       setModal({ mode: 'edit', row, detail: res.data.data, ready: true })
     } catch {
       setModal({ mode: 'edit', row, detail: null, ready: true })

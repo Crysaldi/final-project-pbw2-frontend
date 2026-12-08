@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Link } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import ProtectedRoute from './components/ProtectedRoute'
 import AdminRoute from './components/AdminRoute'
@@ -6,6 +6,7 @@ import AdminRoute from './components/AdminRoute'
 import Home from './features/home/Home'
 import Login from './features/auth/Login'
 import Register from './features/auth/Register'
+import VerifyEmail from './features/auth/VerifyEmail'
 import Profile from './features/auth/Profile'
 
 import Articles from './features/article/Articles'
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/articles" element={<Articles />} />
           <Route path="/articles/:slug" element={<ArticleDetail />} />
           <Route path="/quizzes" element={<Quizzes />} />
@@ -71,6 +73,18 @@ export default function App() {
           <Route
             path="/admin/users"
             element={<AdminRoute><ManageUsers /></AdminRoute>}
+          />
+          <Route
+            path="*"
+            element={
+              <div className="max-w-xl mx-auto px-4 py-16 text-center">
+                <h1 className="text-2xl font-bold text-gray-800 mb-2">Halaman tidak ditemukan</h1>
+                <p className="text-gray-600 mb-6">URL yang Anda buka tidak tersedia.</p>
+                <Link to="/" className="inline-block px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">
+                  Kembali ke Beranda
+                </Link>
+              </div>
+            }
           />
         </Routes>
       </main>

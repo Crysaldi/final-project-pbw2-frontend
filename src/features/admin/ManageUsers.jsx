@@ -65,7 +65,7 @@ export default function ManageUsers() {
                 <tr key={u.id}>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <Avatar name={u.name} size={32} />
+                      <Avatar name={u.name} src={u.avatar} size={32} />
                       <span className="font-medium text-gray-800">{u.name}</span>
                     </div>
                   </td>

@@ -21,7 +21,7 @@ import { formatDate, getErrorMessage } from '../../utils/format'
 import { btnDanger, btnOutline, btnPrimary, btnSmall, container, inputClass } from '../../utils/ui'
 
 export default function ManageQuizzes() {
-  const { data: quizzes, loading, error, reload } = useApi('/quizzes')
+  const { data: quizzes, loading, error, reload } = useApi('/quizzes/admin/all')
   const [modal, setModal] = useState(null) // { mode: 'create' | 'edit' | 'detail', quiz? }
   const [actionError, setActionError] = useState('')
   const [busyId, setBusyId] = useState(null)
@@ -154,17 +154,96 @@ export default function ManageQuizzes() {
   )
 }
 
-/* ---------- Edit metadata (judul, deskripsi, status) ---------- */
+/* ---------- Edit kuis (metadata + pertanyaan) ---------- */
 
 function QuizEditForm({ quiz, onSaved, onCancel }) {
   const [title, setTitle] = useState(quiz.title)
   const [description, setDescription] = useState(quiz.description ?? '')
-  const [published, setPublished] = useState(true)
+  const [published, setPublished] = useState(quiz.published ?? true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  // Load soal + opsi dari endpoint admin
+  const { data: adminQuiz, loading: loadingQ } = useApi(`/quizzes/admin/${quiz.id}`)
+  const [questions, setQuestions] = useState(null) // null = belum dimuat
+
+  // Inisialisasi state questions begitu data admin berhasil dimuat
+  if (adminQuiz && questions === null) {
+    setQuestions(
+      adminQuiz.questions.map((q) => ({
+        questionText: q.questionText,
+        points: q.points,
+        options: q.options.map((o) => ({ optionText: o.optionText, isCorrect: o.isCorrect })),
+      }))
+    )
+  }
+
+  function updateQuestion(qi, patch) {
+    setQuestions((prev) => prev.map((q, i) => (i === qi ? { ...q, ...patch } : q)))
+  }
+
+  function updateOption(qi, oi, patch) {
+    setQuestions((prev) =>
+      prev.map((q, i) =>
+        i === qi ? { ...q, options: q.options.map((o, j) => (j === oi ? { ...o, ...patch } : o)) } : q
+      )
+    )
+  }
+
+  function setCorrect(qi, oi) {
+    setQuestions((prev) =>
+      prev.map((q, i) =>
+        i === qi ? { ...q, options: q.options.map((o, j) => ({ ...o, isCorrect: j === oi })) } : q
+      )
+    )
+  }
+
+  function addOption(qi) {
+    setQuestions((prev) =>
+      prev.map((q, i) =>
+        i === qi && q.options.length < 6 ? { ...q, options: [...q.options, { optionText: '', isCorrect: false }] } : q
+      )
+    )
+  }
+
+  function removeOption(qi, oi) {
+    setQuestions((prev) =>
+      prev.map((q, i) => {
+        if (i !== qi || q.options.length <= 2) return q
+        const options = q.options.filter((_, j) => j !== oi)
+        if (!options.some((o) => o.isCorrect)) options[0] = { ...options[0], isCorrect: true }
+        return { ...q, options }
+      })
+    )
+  }
+
+  function addQuestion() {
+    setQuestions((prev) => [
+      ...prev,
+      { questionText: '', points: 1, options: [{ optionText: '', isCorrect: true }, { optionText: '', isCorrect: false }] },
+    ])
+  }
+
+  function removeQuestion(qi) {
+    setQuestions((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== qi)))
+  }
+
+  function validate() {
+    if (!questions || questions.length === 0) return 'Kuis harus memiliki minimal satu pertanyaan.'
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i]
+      if (!q.questionText.trim()) return `Pertanyaan ${i + 1} belum diisi.`
+      if (q.options.some((o) => !o.optionText.trim())) return `Semua opsi pada pertanyaan ${i + 1} harus diisi.`
+      if (q.options.filter((o) => o.isCorrect).length !== 1)
+        return `Pertanyaan ${i + 1} harus memiliki tepat satu jawaban benar.`
+    }
+    return ''
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
+    const msg = validate()
+    if (msg) { setError(msg); return }
     setError('')
     setSaving(true)
     try {
@@ -172,6 +251,16 @@ function QuizEditForm({ quiz, onSaved, onCancel }) {
         title: title.trim(),
         description: description.trim(),
         published,
+        questions: questions.map((q, qi) => ({
+          questionText: q.questionText.trim(),
+          order: qi + 1,
+          points: Math.max(1, Number(q.points) || 1),
+          options: q.options.map((o, oi) => ({
+            optionText: o.optionText.trim(),
+            isCorrect: o.isCorrect,
+            order: oi + 1,
+          })),
+        })),
       })
       onSaved()
     } catch (err) {
@@ -187,48 +276,89 @@ function QuizEditForm({ quiz, onSaved, onCancel }) {
 
       <label className="block mb-4">
         <span className="text-sm text-gray-700">Judul</span>
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-          maxLength={200}
-          className={inputClass}
-        />
+        <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} className={inputClass} />
       </label>
 
       <label className="block mb-4">
         <span className="text-sm text-gray-700">Deskripsi</span>
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          rows={3}
-          maxLength={1000}
-          className={inputClass}
-        />
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={1000} className={inputClass} />
       </label>
 
-      <label className="flex items-center gap-2 text-sm text-gray-700">
-        <input
-          type="checkbox"
-          checked={published}
-          onChange={(e) => setPublished(e.target.checked)}
-          className="accent-emerald-600"
-        />
+      <label className="flex items-center gap-2 mb-6 text-sm text-gray-700">
+        <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="accent-emerald-600" />
         Terpublikasi
       </label>
-      <p className="mt-1 mb-6 text-xs text-gray-500">
-        Kuis yang di-unpublish akan hilang dari daftar ini dan dari halaman publik.
-      </p>
 
-      <p className="mb-6 text-xs text-gray-500">
-        Pertanyaan dan opsi jawaban tidak dapat diubah setelah kuis dibuat.
-      </p>
+      <div className="border-t pt-4 mb-4">
+        <h3 className="text-sm font-semibold text-gray-700 mb-3">Pertanyaan &amp; Opsi</h3>
+        {loadingQ && !questions && <p className="text-sm text-gray-500">Memuat soal...</p>}
+        {questions?.map((q, qi) => (
+          <div key={qi} className="mb-5 p-4 border rounded-lg bg-gray-50">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-xs font-medium text-gray-500 w-6">{qi + 1}.</span>
+              <input
+                type="text"
+                value={q.questionText}
+                onChange={(e) => updateQuestion(qi, { questionText: e.target.value })}
+                placeholder="Teks pertanyaan"
+                required
+                className={`${inputClass} flex-1`}
+              />
+              <input
+                type="number"
+                value={q.points}
+                min={1}
+                onChange={(e) => updateQuestion(qi, { points: e.target.value })}
+                className={`${inputClass} w-20`}
+                title="Poin"
+              />
+              <button type="button" onClick={() => removeQuestion(qi)} className="text-gray-400 hover:text-red-600" title="Hapus pertanyaan">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="ml-6 space-y-2">
+              {q.options.map((o, oi) => (
+                <div key={oi} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name={`correct-${qi}`}
+                    checked={o.isCorrect}
+                    onChange={() => setCorrect(qi, oi)}
+                    className="accent-emerald-600"
+                    title="Jawaban benar"
+                  />
+                  <input
+                    type="text"
+                    value={o.optionText}
+                    onChange={(e) => updateOption(qi, oi, { optionText: e.target.value })}
+                    placeholder={`Opsi ${oi + 1}`}
+                    required
+                    className={`${inputClass} flex-1`}
+                  />
+                  {q.options.length > 2 && (
+                    <button type="button" onClick={() => removeOption(qi, oi)} className="text-gray-400 hover:text-red-500">
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {q.options.length < 6 && (
+                <button type="button" onClick={() => addOption(qi)} className="text-xs text-emerald-600 hover:underline">
+                  + Tambah opsi
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+        {questions && (
+          <button type="button" onClick={addQuestion} className={`${btnOutline} text-sm w-full`}>
+            + Tambah Pertanyaan
+          </button>
+        )}
+      </div>
 
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className={btnSmall}>
-          Batal
-        </button>
+      <div className="flex justify-end gap-2 mt-2">
+        <button type="button" onClick={onCancel} className={btnSmall}>Batal</button>
         <button type="submit" disabled={saving} className={btnPrimary}>
           <Save size={18} />
           {saving ? 'Menyimpan...' : 'Simpan'}

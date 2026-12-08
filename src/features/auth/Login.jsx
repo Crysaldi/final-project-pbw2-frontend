@@ -1,19 +1,39 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { LogIn } from 'lucide-react'
+import { LogIn, MailCheck } from 'lucide-react'
 import axiosInstance from '../../api/axiosInstance'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [resendMessage, setResendMessage] = useState('')
+  const [resending, setResending] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const navigate = useNavigate()
   const { login } = useAuth()
 
-    async function handleSubmit(e) {
+    async function handleResendVerification() {
+    setError('')
+    setResendMessage('')
+    if (!email.trim()) {
+      setError('Masukkan email akun terlebih dahulu.')
+      return
+    }
+    setResending(true)
+    try {
+      const response = await axiosInstance.post('/auth/resend-verification', { email })
+      setResendMessage(response.data.data.message)
+    } catch (err) {
+      setError(err.response?.data?.message || 'Email aktivasi gagal dikirim. Coba lagi.')
+    } finally {
+      setResending(false)
+    }
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault()
     setError('')
     setLoading(true)
@@ -78,6 +98,16 @@ export default function Login() {
           <LogIn size={18} />
           {loading ? 'Memproses...' : 'Login'}
         </button>
+
+        <button
+          type="button"
+          onClick={handleResendVerification}
+          disabled={resending}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded border border-emerald-200 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+        >
+          <MailCheck size={17} /> {resending ? 'Mengirim...' : 'Kirim ulang email aktivasi'}
+        </button>
+        {resendMessage && <p className="mt-3 rounded bg-emerald-50 p-3 text-sm text-emerald-800">{resendMessage}</p>}
 
         <p className="mt-4 text-sm text-center text-gray-600">
           Belum punya akun?{' '}

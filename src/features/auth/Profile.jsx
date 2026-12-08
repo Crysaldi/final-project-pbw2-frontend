@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Save, ClipboardList, Mail, Calendar } from 'lucide-react'
 import axiosInstance from '../../api/axiosInstance'
 import useApi from '../../hooks/useApi'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import Avatar from '../../components/Avatar'
 import Loading from '../../components/Loading'
 import ErrorAlert from '../../components/ErrorAlert'
@@ -39,17 +39,19 @@ function ProfileForm({ me }) {
     setError('')
     setSuccess('')
 
-    // Backend memvalidasi avatar sebagai URL, jadi kirim hanya jika terisi.
-    const payload = { name: name.trim() }
-    if (avatar.trim()) payload.avatar = avatar.trim()
+    // Kirim null jika avatar dikosongkan agar pengguna bisa menghapus avatar lama.
+    const payload = {
+      name: name.trim(),
+      avatar: avatar.trim() || null,
+    }
 
     setSaving(true)
     try {
       const res = await axiosInstance.patch('/users/me', payload)
       const updated = res.data.data
       setCurrent((prev) => ({ ...prev, ...updated }))
-      // Sinkronkan nama di Navbar / localStorage.
-      login(token, { ...user, name: updated.name })
+      // Sinkronkan nama dan avatar di Navbar / localStorage.
+      login(token, { ...user, name: updated.name, avatar: updated.avatar })
       setSuccess('Profil berhasil diperbarui.')
     } catch (err) {
       setError(getErrorMessage(err, 'Gagal memperbarui profil.'))

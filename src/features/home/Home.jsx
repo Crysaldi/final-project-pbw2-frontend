@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, BookOpen, ClipboardList, MessageSquare, Zap, Calendar } from 'lucide-react'
 import useApi from '../../hooks/useApi'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth } from '../../context/useAuth'
 import { formatDate } from '../../utils/format'
 import { btnOutline } from '../../utils/ui'
+import FallingLeaves from './FallingLeaves'
+import GlobeSection from './GlobeSection'
 
 const features = [
   {
@@ -36,23 +38,26 @@ export default function Home() {
 
   return (
     <div>
-      <section className="bg-linear-to-br from-emerald-600 to-emerald-800 text-white">
-        <div className="max-w-6xl mx-auto px-4 py-16 md:py-24">
-          <div className="inline-flex items-center gap-2 px-3 py-1 mb-4 text-sm bg-white/15 rounded-full">
+      <section className="home-hero">
+        <div className="home-hero__image" />
+        <div className="home-hero__overlay" />
+        <FallingLeaves />
+        <div className="home-hero__content">
+          <div className="inline-flex items-center gap-2 px-3 py-1 mb-5 text-sm bg-white/15 border border-white/25 rounded-full backdrop-blur-sm">
             <Zap size={16} />
             SDG 7 · Energi Bersih dan Terjangkau
           </div>
-          <h1 className="text-3xl md:text-5xl font-bold max-w-3xl leading-tight">
+          <h1 className="text-4xl md:text-6xl font-bold max-w-3xl leading-tight drop-shadow-sm">
             Belajar energi bersih, selangkah demi selangkah.
           </h1>
-          <p className="mt-4 text-lg text-emerald-50 max-w-2xl">
+          <p className="mt-5 text-lg md:text-xl text-white/90 max-w-2xl leading-relaxed">
             SDG7Learn adalah platform belajar interaktif tentang tujuan pembangunan berkelanjutan
             ke-7. Baca artikel, kerjakan kuis, dan berdiskusi di forum.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               to="/articles"
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-emerald-700 font-medium rounded hover:bg-emerald-50"
+              className="inline-flex items-center gap-2 px-6 py-3 bg-white text-emerald-800 font-semibold rounded-lg shadow-lg hover:bg-emerald-50 transition-colors"
             >
               Mulai Belajar
               <ArrowRight size={18} />
@@ -60,14 +65,20 @@ export default function Home() {
             {!user && (
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 px-5 py-2.5 border border-white/70 rounded hover:bg-white/10"
+                className="inline-flex items-center gap-2 px-6 py-3 border border-white/70 text-white rounded-lg backdrop-blur-sm hover:bg-white/15 transition-colors"
               >
                 Buat Akun
               </Link>
             )}
           </div>
         </div>
+        <div className="home-hero__scroll" aria-hidden="true">
+          <span />
+          Jelajahi
+        </div>
       </section>
+
+      <GlobeSection />
 
       <div className="max-w-6xl mx-auto px-4 py-12 space-y-14">
         <section className="grid gap-4 md:grid-cols-3">

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { LogOut, User, Home } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 
 export default function Navbar() {
   const { user, logout } = useAuth()
@@ -12,7 +12,7 @@ export default function Navbar() {
   }
 
   return (
-    <nav className="bg-white shadow-md">
+    <nav className="home-navbar bg-white shadow-md">
       <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2 text-xl font-bold text-emerald-600">
           <Home size={22} />

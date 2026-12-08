@@ -1,26 +1,21 @@
-import { createContext, useContext, useEffect, useState } from "react"
+import { useState } from "react"
+import { AuthContext } from "./useAuth"
 
-const AuthContext = createContext(null)
+function readInitialUser() {
+  const savedUser = localStorage.getItem('user')
+  if (!savedUser) return null
+  try {
+    return JSON.parse(savedUser)
+  } catch {
+    localStorage.removeItem('user')
+    return null
+  }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [token, setToken] = useState(null)
-  const [loading, setLoading] = useState(true)
-  
-  useEffect(() => {
-    const savedToken = localStorage.getItem('token')
-    const savedUser = localStorage.getItem('user')
-
-    if (savedToken && savedUser) {
-      setToken(savedToken)
-      try {
-        setUser(JSON.parse(savedUser))
-      } catch {
-        localStorage.removeItem('user')
-      }
-    }
-    setLoading(false)
-  }, [])
+  const [token, setToken] = useState(() => localStorage.getItem('token'))
+  const [user, setUser] = useState(readInitialUser)
+  const loading = false
   
   function login(newToken, newUser) {
     setToken(newToken)
@@ -40,11 +35,3 @@ export function AuthProvider({ children }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (context === null) {
-    throw new Error('useAuth harus dipakai di dalam AuthProvider')
-  }
-  return context
-};

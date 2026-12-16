@@ -185,6 +185,15 @@ function ArticleForm({ article, detail, onSaved, onCancel }) {
   const [published, setPublished] = useState(article?.published ?? false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [uploading, setUploading] = useState(false)
+
+  async function uploadCover(file) {
+    if (!file) return
+    setError(''); setUploading(true)
+    try { const form = new FormData(); form.append('file', file); form.append('folder', 'articles'); const res = await axiosInstance.post('/media/upload', form); setCoverImage(res.data.data.url) }
+    catch (err) { setError(getErrorMessage(err, 'Gagal mengunggah gambar sampul.')) }
+    finally { setUploading(false) }
+  }
 
   const detailMissing = isEdit && !detail
 
@@ -194,7 +203,7 @@ function ArticleForm({ article, detail, onSaved, onCancel }) {
 
     const payload = { title: title.trim(), published }
     if (content.trim()) payload.content = content.trim()
-    if (coverImage.trim()) payload.coverImage = coverImage.trim()
+    payload.coverImage = coverImage.trim() || null
     // excerpt boleh dikosongkan jika datanya berhasil dimuat
     if (excerpt.trim() || (isEdit && detail)) payload.excerpt = excerpt.trim()
 
@@ -251,16 +260,12 @@ function ArticleForm({ article, detail, onSaved, onCancel }) {
         />
       </label>
 
-      <label className="block mb-4">
-        <span className="text-sm text-gray-700">URL Gambar Sampul</span>
-        <input
-          type="url"
-          value={coverImage}
-          onChange={(e) => setCoverImage(e.target.value)}
-          className={inputClass}
-          placeholder="https://contoh.com/sampul.jpg"
-        />
-      </label>
+      <div className="block mb-4">
+        <span className="text-sm text-gray-700">Gambar Sampul</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={uploading} onChange={(e) => uploadCover(e.target.files?.[0])} className={`${inputClass} mt-1`} />
+        {uploading && <p className="text-xs text-gray-500 mt-1">Mengunggah gambar...</p>}
+        {coverImage && <div className="mt-2 flex items-center gap-3"><img src={coverImage} alt="Pratinjau sampul" className="h-20 w-32 object-cover rounded" /><button type="button" className={btnSmall} onClick={() => setCoverImage('')}>Hapus gambar</button></div>}
+      </div>
 
       <label className="block mb-4">
         <span className="text-sm text-gray-700">Isi Artikel</span>
@@ -300,21 +305,70 @@ function MediaPanel({ articleId }) {
   const { data: media, loading, error, reload } = useApi(`/media/article/${articleId}`)
   const [type, setType] = useState('IMAGE')
   const [title, setTitle] = useState('')
-  const [url, setUrl] = useState('')
+  const [videoUrl, setVideoUrl] = useState('')
+  const [file, setFile] = useState(null)
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [editingId, setEditingId] = useState(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editVideoUrl, setEditVideoUrl] = useState('')
+  const [editFile, setEditFile] = useState(null)
+
+  async function uploadMediaImage(imageFile) {
+    const form = new FormData()
+    form.append('file', imageFile)
+    form.append('folder', 'media')
+    const response = await axiosInstance.post('/media/upload', form)
+    return response.data.data.url
+  }
 
   async function handleAdd(e) {
     e.preventDefault()
+    const formElement = e.currentTarget
     setActionError('')
+    if (type !== 'VIDEO' && !file) {
+      setActionError('Pilih file gambar untuk diunggah.')
+      return
+    }
     setSaving(true)
     try {
-      await axiosInstance.post('/media', { type, title: title.trim(), url: url.trim(), articleId })
+      const mediaUrl = type === 'VIDEO' ? videoUrl.trim() : await uploadMediaImage(file)
+      await axiosInstance.post('/media', { type, title: title.trim(), url: mediaUrl, articleId })
       setTitle('')
-      setUrl('')
+      setVideoUrl('')
+      setFile(null)
+      formElement.reset()
       reload()
     } catch (err) {
       setActionError(getErrorMessage(err, 'Gagal menambahkan media.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function startEdit(item) {
+    setEditingId(item.id)
+    setEditTitle(item.title)
+    setEditVideoUrl(item.type === 'VIDEO' ? item.url : '')
+    setEditFile(null)
+    setActionError('')
+  }
+
+  async function saveEdit(e, item) {
+    e.preventDefault()
+    setActionError('')
+    if (item.type !== 'VIDEO' && !editFile) {
+      setActionError('Pilih file gambar pengganti untuk memperbarui media.')
+      return
+    }
+    setSaving(true)
+    try {
+      const mediaUrl = item.type === 'VIDEO' ? editVideoUrl.trim() : await uploadMediaImage(editFile)
+      await axiosInstance.patch(`/media/${item.id}`, { title: editTitle.trim(), url: mediaUrl })
+      setEditingId(null)
+      reload()
+    } catch (err) {
+      setActionError(getErrorMessage(err, 'Gagal memperbarui media.'))
     } finally {
       setSaving(false)
     }
@@ -348,38 +402,52 @@ function MediaPanel({ articleId }) {
         <p className="text-sm text-gray-500 mb-4">Belum ada media.</p>
       ) : (
         <ul className="divide-y divide-gray-100 mb-4">
-          {list.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-              <div className="min-w-0">
-                <span className="text-xs px-1.5 py-0.5 mr-2 bg-gray-100 text-gray-600 rounded">
-                  {m.type}
-                </span>
-                <a
-                  href={m.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-gray-800 hover:text-emerald-600"
-                >
-                  {m.title}
-                </a>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleDelete(m.id)}
-                className="text-gray-400 hover:text-red-600"
-                aria-label="Hapus media"
-              >
-                <Trash2 size={16} />
-              </button>
+          {list.map((item) => (
+            <li key={item.id} className="py-3 text-sm">
+              {editingId === item.id ? (
+                <form onSubmit={(e) => saveEdit(e, item)} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+                  <label className="block">
+                    <span className="text-xs text-gray-600">Judul</span>
+                    <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required maxLength={200} className={inputClass} />
+                  </label>
+                  {item.type === 'VIDEO' ? (
+                    <label className="block">
+                      <span className="text-xs text-gray-600">URL Video</span>
+                      <input type="url" value={editVideoUrl} onChange={(e) => setEditVideoUrl(e.target.value)} required className={inputClass} />
+                    </label>
+                  ) : (
+                    <label className="block">
+                      <span className="text-xs text-gray-600">Ganti file gambar</span>
+                      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" required onChange={(e) => setEditFile(e.target.files?.[0] || null)} className={inputClass} />
+                    </label>
+                  )}
+                  <button type="submit" disabled={saving} className={btnPrimary}>{saving ? 'Menyimpan...' : 'Simpan'}</button>
+                  <button type="button" onClick={() => setEditingId(null)} className={btnSmall}>Batal</button>
+                </form>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {item.type !== 'VIDEO' && <img src={item.url} alt="" className="h-12 w-16 shrink-0 rounded object-cover bg-slate-100" />}
+                    <div className="min-w-0">
+                      <span className="text-xs px-1.5 py-0.5 mr-2 bg-gray-100 text-gray-600 rounded">{item.type}</span>
+                      <a href={item.url} target="_blank" rel="noreferrer" className="text-gray-800 hover:text-emerald-600">{item.title}</a>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <button type="button" onClick={() => startEdit(item)} className="text-gray-400 hover:text-emerald-600" aria-label="Edit media"><Pencil size={16} /></button>
+                    <button type="button" onClick={() => handleDelete(item.id)} className="text-gray-400 hover:text-red-600" aria-label="Hapus media"><Trash2 size={16} /></button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>
       )}
 
-      <form onSubmit={handleAdd} className="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_auto] items-end">
+      <form onSubmit={handleAdd} className="grid gap-2 sm:grid-cols-[9rem_1fr_1fr_auto] sm:items-end">
         <label className="block">
           <span className="text-xs text-gray-600">Tipe</span>
-          <select value={type} onChange={(e) => setType(e.target.value)} className={inputClass}>
+          <select value={type} onChange={(e) => { setType(e.target.value); setFile(null); setVideoUrl('') }} className={inputClass}>
             <option value="IMAGE">Gambar</option>
             <option value="VIDEO">Video</option>
             <option value="INFOGRAPHIC">Infografis</option>
@@ -387,29 +455,22 @@ function MediaPanel({ articleId }) {
         </label>
         <label className="block">
           <span className="text-xs text-gray-600">Judul</span>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-            maxLength={200}
-            className={inputClass}
-          />
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} className={inputClass} />
         </label>
-        <label className="block">
-          <span className="text-xs text-gray-600">URL</span>
-          <input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            required
-            className={inputClass}
-            placeholder="https://..."
-          />
-        </label>
+        {type === 'VIDEO' ? (
+          <label className="block">
+            <span className="text-xs text-gray-600">URL Video</span>
+            <input type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} required className={inputClass} placeholder="https://..." />
+          </label>
+        ) : (
+          <label className="block">
+            <span className="text-xs text-gray-600">File gambar (wajib)</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" required onChange={(e) => setFile(e.target.files?.[0] || null)} className={inputClass} />
+          </label>
+        )}
         <button type="submit" disabled={saving} className={btnPrimary}>
           <Plus size={16} />
-          Tambah
+          {saving ? 'Mengunggah...' : 'Tambah'}
         </button>
       </form>
     </section>

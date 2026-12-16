@@ -32,7 +32,16 @@ function ProfileForm({ me }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [uploading, setUploading] = useState(false)
   const [current, setCurrent] = useState(me)
+
+  async function handleAvatarUpload(file) {
+    if (!file) return
+    setError(''); setSuccess(''); setUploading(true)
+    try { const form = new FormData(); form.append('file', file); const res = await axiosInstance.post('/users/me/avatar', form); const updated = res.data.data; setAvatar(updated.avatar || ''); setCurrent((prev) => ({ ...prev, ...updated })); login(token, { ...user, avatar: updated.avatar }); setSuccess('Foto profil berhasil diunggah.') }
+    catch (err) { setError(getErrorMessage(err, 'Gagal mengunggah foto profil.')) }
+    finally { setUploading(false) }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -115,14 +124,10 @@ function ProfileForm({ me }) {
         </label>
 
         <label className="block mb-6">
-          <span className="text-sm text-gray-700">URL Foto Profil</span>
-          <input
-            type="url"
-            value={avatar}
-            onChange={(e) => setAvatar(e.target.value)}
-            className={inputClass}
-            placeholder="https://contoh.com/foto.jpg"
-          />
+          <span className="text-sm text-gray-700">Foto Profil</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={uploading} onChange={(e) => handleAvatarUpload(e.target.files?.[0])} className={`${inputClass} mt-1`} />
+          {uploading && <span className="text-xs text-gray-500">Mengunggah...</span>}
+          {avatar && <button type="button" onClick={() => setAvatar('')} className="mt-2 text-sm font-medium text-red-600 hover:text-red-700">Hapus foto profil</button>}
         </label>
 
         <button type="submit" disabled={saving} className={btnPrimary}>
